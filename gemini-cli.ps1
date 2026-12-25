@@ -22,7 +22,10 @@ function Find-Cli([string]$Name) {
   }
   return $null
 }
-$InstallModel = if ($env:CODECAT_INSTALL_MODEL) { $env:CODECAT_INSTALL_MODEL } else { 'gemini-4-neon' }
+$InstallModel = Get-Variable -Name CodecatSetupModel -ValueOnly -ErrorAction SilentlyContinue
+if (!$InstallModel) {
+  $InstallModel = if ($env:CODECAT_INSTALL_MODEL) { $env:CODECAT_INSTALL_MODEL } else { 'gemini-4-neon' }
+}
 if ($InstallModel -cnotmatch '\A[A-Za-z0-9][A-Za-z0-9._-]*\z') { throw 'CODECAT_INSTALL_MODEL 包含非法字符。' }
 function Test-Client {
   $Command = Find-Cli 'gemini'
@@ -51,8 +54,11 @@ try {
   $env:PATH = $OldPath
   Pop-Location
 }
-$SecureKey = Read-Host '请输入 Codecat API Key' -AsSecureString
-$ApiKey = (New-Object System.Net.NetworkCredential('', $SecureKey)).Password
+$ApiKey = Get-Variable -Name CodecatSetupKey -ValueOnly -ErrorAction SilentlyContinue
+if ($null -eq $ApiKey) {
+  $SecureKey = Read-Host '请输入 Codecat API Key' -AsSecureString
+  $ApiKey = (New-Object System.Net.NetworkCredential('', $SecureKey)).Password
+}
 if ($ApiKey -notmatch '^[A-Za-z0-9._-]+\z') { throw 'API Key 为空或包含非法字符。' }
 
 function Read-Config([string]$Path) {

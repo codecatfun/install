@@ -1,10 +1,10 @@
-# Codecat 本地配置工具 · v1.0.1
+# Codecat 本地配置工具 · v1.0.2
 
 这些工具把已安装的客户端连接到 `https://api.catgw.com`（Codex 使用 `/v1`）。只运行自己选定的工具。工具不下载安装客户端、运行时或远程脚本，不调整 PowerShell 执行策略。配置完成后，客户端会将请求和密钥发送至所配置的服务。生图 Skill 是单独的可选 API 客户端，调用时会联网。
 
 ## 下载和核对
 
-从 GitHub 的 `v1.0.1` 标签下载完整源码 ZIP，解压后进入含 `SHA256SUMS` 的目录。先核对仓库和版本来源，再核对文件。清单用于检查一致性；同包清单本身无法证明发布者身份。任何文件缺失、校验失败或内容存疑，请停止并使用手动配置。
+从 GitHub 的 `v1.0.2` 标签下载完整源码 ZIP，解压后进入含 `SHA256SUMS` 的目录。先核对仓库和版本来源，再核对文件。清单用于检查一致性；同包清单本身无法证明发布者身份。任何文件缺失、校验失败或内容存疑，请停止并使用手动配置。
 
 控制台短命令直接运行 GitHub Raw 返回的脚本，未预先校验哈希。请先查看源码；需要独立核验时按下方步骤操作。`raw/` 内的 Harness 单文件版内含本仓库的 `deepseek-harness.cjs`，运行时写入临时目录并在结束后清理。修改 Harness 后运行 `python3 tools/package_harness.py` 重新生成。
 
@@ -20,7 +20,9 @@ Get-Content -LiteralPath .\SHA256SUMS -ErrorAction Stop | ForEach-Object {
 
 ## 运行一个工具
 
-先关闭需要修改的客户端，用普通用户在本机终端操作。例：macOS/Linux 执行 `bash ./codex.sh`，Windows 执行 `.\codex.ps1`。如系统策略禁止执行，请使用手动配置。仅在本机交互提示时输入 Codecat API Key。请勿把密钥放进命令行、聊天或截图。
+先关闭需要修改的客户端，用普通用户在本机终端操作。例：macOS/Linux 执行 `bash ./codex.sh`，Windows 执行 `.\codex.ps1`。如系统策略禁止执行，请使用手动配置。默认按提示输入 Codecat API Key。请勿把密钥放进命令行、聊天或截图。
+
+Claude Code、Codex、Gemini CLI 和 DeepSeek Harness（Web、桌面及 `raw/` 单文件版）支持预填密钥。请由可信的本地调用程序仅为本次 Bash 脚本设置环境变量 `CODECAT_SETUP_KEY`，或在调用 PowerShell 脚本的局部作用域设置 `$CodecatSetupKey`。Gemini CLI 优先使用 PowerShell 局部变量 `$CodecatSetupModel`，其次读取环境变量 `CODECAT_INSTALL_MODEL`，默认使用 `gemini-4-neon`。
 
 | 文件（默认有 `.sh` 和 `.ps1` 两种） | 前置条件及写入范围 |
 | --- | --- |

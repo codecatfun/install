@@ -35,8 +35,11 @@ function Test-Client {
   }
   return $false
 }
-$SecureKey = Read-Host '请输入 Codecat API Key' -AsSecureString
-$ApiKey = (New-Object System.Net.NetworkCredential('', $SecureKey)).Password
+$ApiKey = Get-Variable -Name CodecatSetupKey -ValueOnly -ErrorAction SilentlyContinue
+if ($null -eq $ApiKey) {
+  $SecureKey = Read-Host '请输入 Codecat API Key' -AsSecureString
+  $ApiKey = (New-Object System.Net.NetworkCredential('', $SecureKey)).Password
+}
 if ($ApiKey -notmatch '^[A-Za-z0-9._-]+\z') { throw 'API Key 为空或包含非法字符。' }
 $Directory = Join-Path $HOME '.claude'
 $Path = Join-Path $Directory 'settings.json'

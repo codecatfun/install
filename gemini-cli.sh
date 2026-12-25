@@ -3,12 +3,14 @@
 set +x
 set -euo pipefail
 umask 077
+unset api_key
+api_key="${CODECAT_SETUP_KEY:-}"
+unset CODECAT_SETUP_KEY
 if [ -n "${SUDO_USER:-}" ]; then echo '请以普通用户运行。' >&2; exit 1; fi
 model="${CODECAT_INSTALL_MODEL:-gemini-4-neon}"
 if ! (export LC_ALL=C; [[ "$model" =~ ^[A-Za-z0-9][A-Za-z0-9._-]*$ ]]); then
   echo 'CODECAT_INSTALL_MODEL 包含非法字符。' >&2; exit 1
 fi
-exec 3<>/dev/tty || { echo '需要交互终端。' >&2; exit 1; }
 read_codecat_key() (
   tty_mode="$(stty -g <&3)" || exit 1
   trap 'stty "$tty_mode" <&3' EXIT
@@ -40,7 +42,10 @@ if [ -x "$root/node/bin/node" ]; then export PATH="$root/node/bin:$PATH"; fi
 if [ -x "$root/cli/bin/gemini" ]; then export PATH="$root/cli/bin:$PATH"; fi
 node_ready || { echo '需要 Node.js 20+：https://nodejs.org/' >&2; exit 1; }
 client_ready || { echo '请先安装 Gemini CLI：https://geminicli.com/docs/get-started/installation/' >&2; exit 1; }
-api_key="$(read_codecat_key)"
+if [ -z "$api_key" ]; then
+  exec 3<>/dev/tty || { echo '需要交互终端。' >&2; exit 1; }
+  api_key="$(read_codecat_key)"
+fi
 case "$api_key" in ''|*[!A-Za-z0-9._-]*) echo 'API Key 为空或包含非法字符。' >&2; exit 1;; esac
 
 CODECAT_INSTALL_KEY="$api_key" CODECAT_INSTALL_MODEL="$model" node --input-type=commonjs - <<'JS'

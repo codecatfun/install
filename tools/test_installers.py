@@ -99,6 +99,67 @@ def run(script, inputs, home, fail=False, cwd=None, node_version='v22.20.0', mis
 
 
 class Installers(unittest.TestCase):
+    def test_prefilled_without_terminal(self):
+        cases = [('claude-code', '.claude/settings.json'), ('codex', '.codex/config.toml'),
+                 ('gemini-cli', '.gemini/.env')]
+        for prefix in ('', 'raw/'):
+            for suffix in ('', '-desktop'):
+                cases.append((prefix + 'deepseek-harness' + suffix, 'received'))
+        for ext in ('sh', 'ps1'):
+            for name, target in cases:
+                with self.subTest(name=name, ext=ext), tempfile.TemporaryDirectory() as tmp:
+                    home = pathlib.Path(tmp)
+                    bins = home / 'bin'
+                    bins.mkdir()
+                    desktop = name.endswith('-desktop')
+                    app = home / ('Programs/DeepSeek Harness/DeepSeek Harness.exe' if ext == 'ps1' else
+                                  'Applications/DeepSeek Harness.app/Contents/MacOS/DeepSeek Harness')
+                    app.parent.mkdir(parents=True)
+                    (app.parent / 'resources').mkdir()
+                    (app.parent / 'resources/app.asar').touch()
+                    guard = '''#!/bin/sh
+if [ -n "$CODECAT_SETUP_KEY$api_key$CodecatSetupKey" ]; then touch "$HOME/leak"; exit 49; fi
+'''
+                    for cli in ('gemini', 'claude', 'codex', 'npm', 'npm.cmd'):
+                        (bins / cli).write_text(guard + 'exit 0\n')
+                    runtime = guard + 'if [ "$1" = -v ]; then echo v24.22.1; exit; fi\n'
+                    if target == 'received':
+                        profile = 'desktop' if desktop else 'web'
+                        runtime += f'[ "$#" = 3 ] && [ "$2" = {profile} ] && [ "$3" = --key-stdin ] || exit 50\ncat > "$HOME/received"\n'
+                    else:
+                        runtime += f'exec "{shutil.which("node")}" "$@"\n'
+                    for exe in (app, bins / 'node', bins / 'node.exe'):
+                        exe.write_text(runtime)
+                    for exe in [app, *bins.iterdir()]:
+                        exe.chmod(0o755)
+                    env = dict(HOME=tmp, LOCALAPPDATA=tmp, ProgramFiles=tmp, PATH=f'{bins}:/usr/bin:/bin',
+                               CODECAT_INSTALL_MODEL='env-model', CODECAT_TEST_SCRIPT=str(SCRIPTS / f'{name}.{ext}'))
+                    if ext == 'sh':
+                        env.update(CODECAT_SETUP_KEY=KEY, api_key='')
+                        cmd = ['/bin/bash', env['CODECAT_TEST_SCRIPT']]
+                    else:
+                        cmd = [PWSH, '-NoProfile', '-NonInteractive', '-Command',
+                               f"$CodecatSetupKey='{KEY}'; $CodecatSetupModel='local-model'; & $env:CODECAT_TEST_SCRIPT"]
+                    result = subprocess.run(cmd, env=env, input='', capture_output=True, text=True, start_new_session=True)
+                    output = result.stdout + result.stderr
+                    self.assertFalse((home / 'leak').exists())
+                    self.assertEqual(result.returncode, 0, output)
+                    self.assertNotIn(KEY, output)
+                    content = (home / target).read_text()
+                    self.assertIn(KEY, content)
+                    if ext == 'sh':
+                        env['CODECAT_SETUP_KEY'] = KEY + '\r'
+                        invalid = subprocess.run(cmd, env=env, input='', capture_output=True, text=True, start_new_session=True)
+                        self.assertNotEqual(invalid.returncode, 0)
+                        self.assertNotIn(KEY, invalid.stdout + invalid.stderr)
+                        self.assertEqual((home / target).read_text(), content)
+                    if name == 'gemini-cli':
+                        self.assertIn('GEMINI_MODEL=' + ('local-model' if ext == 'ps1' else 'env-model'), content)
+                        if ext == 'ps1':
+                            cmd[-1] = cmd[-1].replace("$CodecatSetupModel='local-model';", '')
+                            subprocess.run(cmd, env=env, check=True, capture_output=True)
+                            self.assertIn('GEMINI_MODEL=env-model', (home / target).read_text())
+
     def test_local_tools_only(self):
         for file in SCRIPTS.iterdir():
             if file.suffix in ('.sh', '.ps1', '.cjs'):

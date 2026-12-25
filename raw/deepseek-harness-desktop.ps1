@@ -310,12 +310,15 @@ main().catch((error) => {
 [IO.File]::WriteAllText($Script, $Source)
 $OldRunAsNode = $env:ELECTRON_RUN_AS_NODE
 try {
-  $SecureKey = Read-Host '请输入 Codecat API Key' -AsSecureString
-  $ApiKey = (New-Object System.Net.NetworkCredential('', $SecureKey)).Password
+  $ApiKey = Get-Variable -Name CodecatSetupKey -ValueOnly -ErrorAction SilentlyContinue
+  if ($null -eq $ApiKey) {
+    $SecureKey = Read-Host '请输入 Codecat API Key' -AsSecureString
+    $ApiKey = (New-Object System.Net.NetworkCredential('', $SecureKey)).Password
+  }
   if ($ApiKey -notmatch '^[A-Za-z0-9._-]+\z') { throw 'API Key 为空或包含非法字符。' }
   $OutputEncoding = New-Object System.Text.UTF8Encoding($false)
   $env:ELECTRON_RUN_AS_NODE = '1'
-  $ApiKey | & $App $Script desktop | Out-Host
+  $ApiKey | & $App $Script desktop --key-stdin | Out-Host
   if ($LASTEXITCODE -ne 0) { throw 'DeepSeek Harness desktop setup failed.' }
 } finally {
   $ApiKey = $null

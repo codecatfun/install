@@ -299,7 +299,14 @@ main().catch((error) => {
 });
 '@
 [IO.File]::WriteAllText($Script, $Source)
-& $Node $Script web
+$ApiKey = Get-Variable -Name CodecatSetupKey -ValueOnly -ErrorAction SilentlyContinue
+if ($null -eq $ApiKey) {
+  & $Node $Script web
+} else {
+  if ($ApiKey -notmatch '^[A-Za-z0-9._-]+\z') { throw 'API Key 为空或包含非法字符。' }
+  $OutputEncoding = New-Object System.Text.UTF8Encoding($false)
+  $ApiKey | & $Node $Script web --key-stdin
+}
 if ($LASTEXITCODE -ne 0) { throw 'DeepSeek Harness setup failed.' }
 } finally { Remove-Item -LiteralPath $Work.FullName -Recurse -Force }
 }

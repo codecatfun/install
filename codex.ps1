@@ -45,8 +45,11 @@ if ($Existing) {
   }
   Write-Host '脚本会备份旧 config.toml，再写入 Codecat 配置。原有 MCP、其他供应商等设置保留在备份中。'
 }
-$SecureKey = Read-Host '请输入 Codecat API Key' -AsSecureString
-$ApiKey = (New-Object System.Net.NetworkCredential('', $SecureKey)).Password
+$ApiKey = Get-Variable -Name CodecatSetupKey -ValueOnly -ErrorAction SilentlyContinue
+if ($null -eq $ApiKey) {
+  $SecureKey = Read-Host '请输入 Codecat API Key' -AsSecureString
+  $ApiKey = (New-Object System.Net.NetworkCredential('', $SecureKey)).Password
+}
 if ($ApiKey -notmatch '^[A-Za-z0-9._-]+\z') { throw 'API Key 为空或包含非法字符。' }
 $Content = @"
 model_provider = "codecat"

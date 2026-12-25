@@ -2,8 +2,10 @@
 set +x
 set -euo pipefail
 umask 077
+unset api_key
+api_key="${CODECAT_SETUP_KEY:-}"
+unset CODECAT_SETUP_KEY
 if [ -n "${SUDO_USER:-}" ]; then echo '请以普通用户运行。' >&2; exit 1; fi
-exec 3<>/dev/tty || { echo '需要交互终端。' >&2; exit 1; }
 config="$HOME/.codex/config.toml"
 if [ -L "$config" ] || { [ -e "$config" ] && [ ! -f "$config" ]; }; then
   echo 'config.toml 须为普通文件，原配置未修改。' >&2
@@ -30,7 +32,10 @@ read_codecat_key() (
   done
   exit 1
 )
-api_key="$(read_codecat_key)"
+if [ -z "$api_key" ]; then
+  exec 3<>/dev/tty || { echo '需要交互终端。' >&2; exit 1; }
+  api_key="$(read_codecat_key)"
+fi
 case "$api_key" in ''|*[!A-Za-z0-9._-]*) echo 'API Key 为空或包含非法字符。' >&2; exit 1;; esac
 mkdir -p "$(dirname "$config")"
 if [ -f "$config" ]; then
