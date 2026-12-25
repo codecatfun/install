@@ -35,7 +35,7 @@ def run(script, inputs, home, fail=False, cwd=None, node_version='v22.20.0', mis
     for name in ['node', 'npm', 'codex', 'claude', 'gemini', 'openclaw', 'hermes', 'curl', 'uv']:
         body = '#!/bin/sh\n'
         body += 'if [ -n "${CODECAT_SETUP_KEY:-}" ]; then touch "$HOME/key-leak"; exit 49; fi\n'
-        if script == 'deepseek-harness-desktop.sh' and name in ('node', 'npm'):
+        if pathlib.Path(script).name == 'deepseek-harness-desktop.sh' and name in ('node', 'npm'):
             body += f'touch "$HOME/{name}-called"; exit 47\n'
         elif name == 'node':
             body += f'if [ "$1" = -v ] && [ ! -f "$HOME/node-installed" ]; then echo {node_version}; else exec "{shutil.which("node")}" "$@"; fi\n'
@@ -130,6 +130,17 @@ class Installers(unittest.TestCase):
             self.assertIn('https://www.deepseek.com', output)
             self.assertNotIn('请输入 Codecat API Key', output)
 
+    def test_standalone_harness(self):
+        for edition in ('deepseek-harness', 'deepseek-harness-desktop'):
+            for ext in ('sh', 'ps1'):
+                script = SCRIPTS / 'raw' / f'{edition}.{ext}'
+                self.assertIn((SCRIPTS / 'deepseek-harness.cjs').read_text().strip(), script.read_text())
+                self.assertNotRegex(script.read_text(), r'(?i)\b(curl|wget|Invoke-WebRequest|Invoke-RestMethod|iex|Bypass)\b')
+        with tempfile.TemporaryDirectory() as directory:
+            status, output = run('raw/deepseek-harness.sh', [], pathlib.Path(directory), node_version='v24.22.1', piped=True)
+            self.assertNotEqual(status, 0)
+            self.assertIn('https://www.deepseek.com', output)
+
     @unittest.skipUnless(HARNESS_APP.is_file(), 'requires the installed macOS app runtime')
     def test_harness_desktop_configures_without_system_node_or_npm(self):
         with tempfile.TemporaryDirectory(dir=WORK) as directory:
@@ -146,7 +157,7 @@ class Installers(unittest.TestCase):
             credentials = home / '.dsh/.credentials.yaml'
             credentials.write_text('version: 1\nrefs:\n  EXISTING_API_KEY: mock\n')
 
-            status, output = run('deepseek-harness-desktop.sh', [KEY + 'x\x7f'], home)
+            status, output = run('raw/deepseek-harness-desktop.sh', [KEY + 'x\x7f'], home, piped=True)
             self.assertEqual(status, 0, output)
             self.assertIn('*' * (len(KEY) + 1) + '\b \b', output)
             self.assertNotIn(KEY, output)
