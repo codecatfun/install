@@ -1,0 +1,4 @@
+interface:
+  display_name: "Codecat 生图"
+  short_description: "通过 api.catgw.com 流式生图。"
+  default_prompt: "使用 api.catgw.com 的流式图片接口生成或编辑图片，API Key 从环境变量 IMAGE_GEN_API_KEY 读取。"
